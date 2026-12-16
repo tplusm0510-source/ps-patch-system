@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdbool.h>
 #include <stdlib.h>
+#include <stdarg.h>
 #include <string.h>
 
 #include "../shared/file.h"
@@ -98,6 +99,32 @@ static int isprint(int c)
     return ((unsigned)c - 0x20) < 0x5f;
 }
 
+static char* hex_append(char* cur, char* end, const char* format, ...)
+{
+    if (cur >= end)
+    {
+        return end;
+    }
+
+    va_list args;
+    va_start(args, format);
+    const int written = vsnprintf(cur, (size_t)(end - cur), format, args);
+    va_end(args);
+
+    if (written < 0)
+    {
+        *cur = '\0';
+        return cur;
+    }
+
+    if ((size_t)written >= (size_t)(end - cur))
+    {
+        return end;
+    }
+
+    return cur + written;
+}
+
 void hex_dump(const void* data, const size_t size, const uintptr_t real)
 {
 #define kMaxBytesPrint 16
@@ -108,19 +135,19 @@ void hex_dump(const void* data, const size_t size, const uintptr_t real)
         char buf[(_countof(kMaxFormatChars) * kMaxBytesPrint) + 1] = {0};
         char* cur = buf;
         char* end = buf + _countof_1(buf);
-        cur += snprintf(cur, end - cur, "0x%016lx[+0x%04lx]:  ", real + i, i);
+        cur = hex_append(cur, end, "0x%016lx[+0x%04lx]:  ", real + i, i);
         for (uintptr_t j = 0; j < kMaxBytesPrint; j++)
         {
             if (i + j < size)
             {
-                cur += snprintf(cur, end - cur, "%02x ", p[i + j]);
+                cur = hex_append(cur, end, "%02x ", p[i + j]);
             }
             else
             {
-                cur += snprintf(cur, end - cur, "   ");
+                cur = hex_append(cur, end, "   ");
             }
         }
-        cur += snprintf(cur, end - cur, " |");
+        cur = hex_append(cur, end, " |");
         for (uintptr_t j = 0; j < kMaxBytesPrint && i + j < size; j++)
         {
             if (cur < end)
@@ -128,7 +155,7 @@ void hex_dump(const void* data, const size_t size, const uintptr_t real)
                 *cur++ = isprint(p[i + j]) ? (char)p[i + j] : '.';
             }
         }
-        cur += snprintf(cur, end - cur, "|");
+        cur = hex_append(cur, end, "|");
         puts(buf);
     }
 #undef kMaxBytesPrint
